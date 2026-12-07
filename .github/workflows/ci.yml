@@ -1,0 +1,55 @@
+# Chequeos en cada push y pull request: tipos y build.
+# Con todo en verde, un push a master se publica en el VPS (job deploy). Si fallan, no se publica.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  chequeos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  # Publica en el VPS (Coolify) solo si los chequeos pasaron y el push es a la rama de
+  # producción. Coolify entra al repo con deploy key y no se entera de los push: el deploy lo
+  # pide este job por la API (docs/vps.md → "Deploy automático").
+  deploy:
+    needs: chequeos
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: deploy-produccion
+      cancel-in-progress: false
+    steps:
+      - name: Pedir el deploy a Coolify
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_WEBHOOK" ] || [ -z "$COOLIFY_TOKEN" ]; then
+            echo "::warning::Faltan los secretos COOLIFY_WEBHOOK / COOLIFY_TOKEN: no se publicó. Redeploy a mano en Coolify."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            --request POST "$COOLIFY_WEBHOOK" \
+            --header "Authorization: Bearer $COOLIFY_TOKEN"

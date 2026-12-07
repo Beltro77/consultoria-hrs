@@ -47,6 +47,19 @@ Ramas:
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | las que ya están |
 | `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_SERVICE_ROLE_KEY` | ya no se usan: se borran de Coolify en el corte |
 
+## Deploy automático
+
+Coolify entra al repo con deploy key: clona, pero no recibe avisos de los push. El deploy lo
+pide GitHub Actions (job `deploy` de `.github/workflows/ci.yml`) **solo si los chequeos
+pasaron** y el push es a `master`. Sin los secretos, el job avisa y no publica (queda el
+Redeploy a mano).
+
+- Secretos del repo: `COOLIFY_WEBHOOK` (Deploy webhook URL de la app, pestaña *Webhooks*) y
+  `COOLIFY_TOKEN` (token compartido "github-actions catalizar": permiso **deploy** solamente).
+  Se cargan con `scripts/deploy-auto-github.sh` de catalizar-infra.
+- En Coolify, *Advanced → Deployment → Auto deploy* queda en **Manual deployments only**: si
+  se activara "Deploy on push" con un webhook de GitHub, cada push se publicaría dos veces.
+
 ## Terminal del servidor (Coolify → la app → Terminal)
 
 ```sh
