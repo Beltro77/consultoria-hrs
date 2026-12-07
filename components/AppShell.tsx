@@ -1,10 +1,9 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { supabase } from '@/lib/supabase'
-import { ensureInternalClients, ensureInternalSubtopics } from '@/lib/services/clients.service'
-import { ensureProfile, getCurrentUserRole } from '@/lib/services/iso.service'
+import { ensureInternalData } from '@/lib/services/clients.service'
+import { cerrarSesion, iniciarSesion, obtenerSesion, type SesionPublica } from '@/lib/acciones/auth'
+import { envolver, SESION_VENCIDA } from '@/lib/llamar'
 import { useClients } from '@/lib/hooks/useClients'
 import CalendarView from '@/components/CalendarView'
 import DashboardView from '@/components/DashboardView'
@@ -18,6 +17,7 @@ import MemberPortal from '@/components/iso/MemberPortal'
 import { Btn, Input, Label } from '@/components/ui'
 import { isPushSupported, subscribeToPush, ensurePushSubscription } from '@/lib/services/push.service'
 
+type Session = SesionPublica
 type Tab = 'calendario' | 'dashboard' | 'historial' | 'clientes' | 'ideas' | 'proyectos'
 type UserRole = 'consultant' | 'client' | 'member'
 
@@ -29,6 +29,16 @@ const CONSULTANT_NAV: { id: Tab; label: string; icon: string }[] = [
   { id: 'ideas',      label: 'Ideas',      icon: '💡' },
   { id: 'proyectos',  label: 'Proyectos',  icon: '🏗️' },
 ]
+
+// ─── Sesión (login propio: lib/acciones/auth.ts) ─────────────
+
+const entrar = envolver(iniciarSesion)
+const leerSesion = envolver(obtenerSesion)
+
+// Cierra la sesión en el servidor y avisa a AppShell para volver al login.
+function signOut() {
+  cerrarSesion().finally(() => window.dispatchEvent(new Event(SESION_VENCIDA)))
+}
 
 // ─── Login ───────────────────────────────────────────────────
 
@@ -43,10 +53,13 @@ function LoginScreen({ onSignedIn }: { onSignedIn: (session: Session | null) => 
     if (!email.trim() || !password) { setError('Ingresá email y contraseña'); return }
     setLoading(true)
     setError('')
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-    setLoading(false)
-    if (error) { setError(error.message); return }
-    onSignedIn(data.session)
+    try {
+      onSignedIn(await entrar(email.trim(), password))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -54,7 +67,8 @@ function LoginScreen({ onSignedIn }: { onSignedIn: (session: Session | null) => 
       <div className="w-full max-w-md bg-white border border-stone-200 rounded-3xl p-6 shadow-sm">
         <h1 className="text-xl font-semibold text-stone-900 mb-2">Iniciar sesión</h1>
         <p className="text-sm text-stone-500 mb-6">
-          Ingresá con el email y contraseña creados manualmente en Supabase.
+          Ingresá con tu email y contraseña. Si todavía no tenés contraseña o la olvidaste,
+          pedile a Catalizar un link de acceso.
         </p>
         {error && (
           <div className="mb-4 rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">{error}</div>
@@ -155,8 +169,7 @@ function ConsultantApp() {
   useEffect(() => {
     async function init() {
       try {
-        await ensureInternalClients()
-        await ensureInternalSubtopics()
+        await ensureInternalData()
         await refresh()
       } catch (e) {
         console.error('Error init:', e)
@@ -186,7 +199,7 @@ function ConsultantApp() {
           <div className="flex items-center gap-3">
             <NotificationsButton />
             <button
-              onClick={() => supabase.auth.signOut()}
+              onClick={signOut}
               className="text-[11px] uppercase tracking-[0.2em] text-stone-500 hover:text-stone-700"
             >
               Cerrar sesión
@@ -240,7 +253,7 @@ function useInactivityLogout() {
     function reset() {
       lastActivity = Date.now()
       clearTimeout(timer)
-      timer = setTimeout(() => supabase.auth.signOut(), INACTIVITY_MS)
+      timer = setTimeout(signOut, INACTIVITY_MS)
     }
 
     // Al volver al tab/app, verificar si realmente pasaron 5 min de inactividad real.
@@ -248,7 +261,7 @@ function useInactivityLogout() {
     function onVisibilityChange() {
       if (document.visibilityState === 'visible') {
         if (Date.now() - lastActivity >= INACTIVITY_MS) {
-          supabase.auth.signOut()
+          signOut()
         } else {
           reset()
         }
@@ -276,42 +289,18 @@ function useInactivityLogout() {
 
 // ─── Role router ─────────────────────────────────────────────
 
+// El rol lo decide el servidor (profiles.role); cada acción vuelve a controlarlo.
 function RoleRouter({ session }: { session: Session }) {
-  const [role, setRole]     = useState<UserRole | null>(null)
-  const [loading, setLoading] = useState(true)
+  const role: UserRole = session.role
 
   useInactivityLogout()
 
-  useEffect(() => {
-    async function detect() {
-      try {
-        const metaRole = session.user.user_metadata?.role as string | undefined
-        await ensureProfile(session.user.id, session.user.email ?? '', metaRole)
-        const r = await getCurrentUserRole()
-        setRole(r ?? 'consultant')
-      } catch {
-        setRole('consultant')
-      } finally {
-        setLoading(false)
-      }
-    }
-    detect()
-  }, [session])
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <p className="text-stone-500">Cargando sesión...</p>
-      </div>
-    )
-  }
-
   if (role === 'client') {
-    return <ClientPortal onSignOut={() => supabase.auth.signOut()} />
+    return <ClientPortal onSignOut={signOut} />
   }
 
   if (role === 'member') {
-    return <MemberPortal onSignOut={() => supabase.auth.signOut()} />
+    return <MemberPortal onSignOut={signOut} />
   }
 
   return <ConsultantApp />
@@ -325,17 +314,14 @@ export default function AppShell() {
 
   useEffect(() => {
     let mounted = true
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return
-      setSession(data.session)
-      setLoading(false)
-    })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
-      if (!mounted) return
-      setSession(s)
-      setLoading(false)
-    })
-    return () => { mounted = false; subscription.unsubscribe() }
+    leerSesion()
+      .then(s => { if (mounted) setSession(s) })
+      .catch(() => { if (mounted) setSession(null) })
+      .finally(() => { if (mounted) setLoading(false) })
+    // Sesión cerrada o vencida (lib/llamar.ts): volver al login.
+    const alVencer = () => setSession(null)
+    window.addEventListener(SESION_VENCIDA, alVencer)
+    return () => { mounted = false; window.removeEventListener(SESION_VENCIDA, alVencer) }
   }, [])
 
   if (loading) {

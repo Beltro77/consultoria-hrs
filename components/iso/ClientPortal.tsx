@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { supabase } from '@/lib/supabase'
 import { listProjects, getTopicsWithSubtasks, listMeetings } from '@/lib/services/iso.service'
 import {
   type Project, type ProjectTopic, type Meeting,

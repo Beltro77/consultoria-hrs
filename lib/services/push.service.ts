@@ -1,6 +1,7 @@
-import { supabase } from '@/lib/supabase'
+import { envolver } from '@/lib/llamar'
+import { guardarSuscripcionPush } from '@/lib/acciones/push'
 
-const TABLE = 'push_subscriptions'
+const guardar = envolver(guardarSuscripcionPush)
 
 export function isPushSupported(): boolean {
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window
@@ -40,22 +41,9 @@ export async function subscribeToPush(): Promise<void> {
     applicationServerKey: urlBase64ToUint8Array(publicKey),
   })
 
-  const { data: userData } = await supabase.auth.getUser()
-  const userId = userData.user?.id
-  if (!userId) throw new Error('No hay sesión activa')
-
+  // El servidor la asocia al usuario de la sesión.
   const json = subscription.toJSON()
-  const { error } = await supabase.from(TABLE).upsert({
-    user_id: userId,
-    endpoint: json.endpoint,
-    p256dh: json.keys?.p256dh,
-    auth: json.keys?.auth,
-  }, { onConflict: 'endpoint' })
-
-  if (error) {
-    console.error('Error guardando la suscripción push:', error)
-    throw error
-  }
+  await guardar({ endpoint: json.endpoint, p256dh: json.keys?.p256dh, auth: json.keys?.auth })
 }
 
 export async function getPushSubscriptionStatus(): Promise<NotificationPermission | 'unsupported'> {
