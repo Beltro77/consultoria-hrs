@@ -27,7 +27,15 @@ async function vincularPorEmail(usuarioId: string, email: string, rol: Rol): Pro
   if (rol === 'member') {
     await q(`UPDATE project_members SET user_id = $1 WHERE user_id IS NULL AND lower(member_email) = $2`, [usuarioId, email])
   } else if (rol === 'client') {
-    await q(`UPDATE projects SET client_user_id = $1 WHERE client_user_id IS NULL AND lower(client_email) = $2`, [usuarioId, email])
+    // Por el email del proyecto o por el email de contacto de su cliente (el que usa el
+    // botón "Link de acceso" del proyecto).
+    await q(
+      `UPDATE projects SET client_user_id = $1
+        WHERE client_user_id IS NULL
+          AND (lower(client_email) = $2
+               OR client_id IN (SELECT id FROM clients WHERE lower(contact_email) = $2))`,
+      [usuarioId, email],
+    )
   }
 }
 

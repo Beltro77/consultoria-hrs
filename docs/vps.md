@@ -2,7 +2,7 @@
 
 Ramas:
 - `vps-coolify`: la app corre en el VPS, la base y el login siguen en Supabase (en producción hoy).
-- `vps-db`: base y login propios en el Postgres del VPS. Sin Supabase.
+- `vps-db`: base y login propios en el Postgres del VPS. Sin Supabase (solo `scripts/migrar-desde-supabase.mjs`, para la copia del corte).
 
 ## Arquitectura (rama `vps-db`)
 
@@ -11,7 +11,7 @@ Ramas:
 | Datos | Postgres de Supabase, consultas desde el navegador con RLS | Postgres compartido del VPS (`catalizar-pg`), base `consultoria_hrs`. Solo el servidor tiene `DATABASE_URL`. |
 | Autorización | políticas RLS | código del servidor: cada acción controla la sesión y el rol (`lib/server/sesion.ts`, `lib/server/permisos.ts`). |
 | Login | Supabase Auth | propio: contraseñas con scrypt, sesión en cookie HttpOnly + tabla `sesiones` (12 h; se corta a los 30 min sin uso; la app además cierra a los 5 min de inactividad). Límite: 10 intentos fallidos por email (30 por IP) cada 15 min. |
-| Invitaciones y contraseñas olvidadas | mails de Supabase | **links para copiar** (sin proveedor de email): `/acceso#<token>`, de un solo uso. Invitación: 7 días; cambio de contraseña: 24 h. |
+| Invitaciones y contraseñas olvidadas | mails de Supabase | **links para copiar** (sin proveedor de email): `/acceso#<token>`, de un solo uso. Invitación: 7 días; cambio de contraseña: 24 h. En la app: Proyectos → responsable → "Enviar acceso", y Proyectos → Contacto → "Link de acceso" (cliente). El link se copia solo y se muestra para mandarlo. |
 | Esquema | editor SQL de Supabase + `supabase/*.sql` | `db/migraciones/*.sql`, se aplican solos al arrancar (`instrumentation-node.ts`). `supabase/` queda como historia. |
 | Historial de estados de clientes | disparador en Supabase | `lib/server/clientes.ts` |
 | Aviso push de leads | `/api/notify-lead` con la service role key | directo desde el servidor al guardar el lead (`lib/server/push.ts`). |
@@ -45,7 +45,7 @@ Ramas:
 | `CLIENTE` | `consultoria_hrs` (si `DATABASE_URL` es de otra base, la app no arranca) |
 | `APP_URL`, `NEXT_PUBLIC_APP_URL` | `https://consultoria-hrs.apps.catalizar.com.ar` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | las que ya están |
-| `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_SERVICE_ROLE_KEY` | se borran después del corte |
+| `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_SERVICE_ROLE_KEY` | ya no se usan: se borran de Coolify en el corte |
 
 ## Terminal del servidor (Coolify → la app → Terminal)
 

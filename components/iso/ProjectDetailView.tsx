@@ -4,10 +4,10 @@ import { useState, useEffect, useCallback } from 'react'
 import {
   getProject, getTopicsWithSubtasks, listMeetings,
   toggleSubtask, setTopicApplicable, moveTopicOrder,
-  updateProject, deleteProject, deleteMeeting, listProjectMembers,
+  updateProject, deleteProject, deleteMeeting, listProjectMembers, sendClientAccess,
 } from '@/lib/services/iso.service'
 import { getClient } from '@/lib/services/clients.service'
-import { supabase } from '@/lib/supabase'
+import { mostrarLinkAcceso } from '@/lib/compartir-link'
 import {
   type Project, type ProjectTopic, type Meeting, type ProjectMember,
   computeProjectProgress, computeTopicProgress, topicStatus,
@@ -273,10 +273,10 @@ export default function ProjectDetailView({ projectId, onBack }: Props) {
   async function handleSendPasswordReset() {
     const email = client?.contactEmail ?? project?.clientEmail
     if (!email) { alert('No hay email de contacto para este cliente.'); return }
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin,
-    })
-    if (error) { alert(`Error: ${error.message}`); return }
+    try {
+      // Crea el usuario del cliente si no existe (invitación) o genera un cambio de contraseña.
+      await mostrarLinkAcceso(await sendClientAccess(email), client?.contactName ?? email)
+    } catch (err) { alert(`Error: ${(err as Error)?.message}`); return }
     setResetSent(true)
     setTimeout(() => setResetSent(false), 5000)
   }
@@ -400,7 +400,7 @@ export default function ProjectDetailView({ projectId, onBack }: Props) {
                   : 'text-stone-400 hover:text-sky-600'
               }`}
             >
-              {resetSent ? '✓ Email enviado' : 'Reenviar acceso'}
+              {resetSent ? '✓ Link copiado' : 'Link de acceso'}
             </button>
           </div>
           <div className="space-y-1">

@@ -10,8 +10,6 @@ COPY . .
 # Solo las NEXT_PUBLIC_* (públicas: terminan en el navegador) se usan en el build.
 # Los secretos (DATABASE_URL, VAPID_PRIVATE_KEY) NO se declaran acá: se leen en ejecución
 # y no quedan en la imagen.
-ARG NEXT_PUBLIC_SUPABASE_URL
-ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY
 ARG NEXT_PUBLIC_APP_URL
 ENV NEXT_TELEMETRY_DISABLED=1

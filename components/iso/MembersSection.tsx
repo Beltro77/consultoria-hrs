@@ -13,6 +13,7 @@ import {
   CATEGORY_LEVEL_MAX, CATEGORY_LEVEL_NA, CATEGORY_LEVEL_LABELS, CATEGORY_LEVEL_COLORS,
 } from '@/lib/iso-types'
 import MemberModal from '@/components/iso/MemberModal'
+import { mostrarLinkAcceso } from '@/lib/compartir-link'
 
 interface Props { projectId: string }
 
@@ -136,7 +137,7 @@ function CoordinatorRow({
 
   async function handleSendAccess() {
     try {
-      await sendMemberAccess(member.memberEmail)
+      await mostrarLinkAcceso(await sendMemberAccess(member.memberEmail), member.memberName)
       setAccessSent(true)
       setTimeout(() => setAccessSent(false), 5000)
     } catch (err) { alert(`Error: ${(err as Error)?.message}`) }
@@ -171,7 +172,7 @@ function CoordinatorRow({
               disabled={accessSent}
               className={`text-[10px] ${accessSent ? 'text-emerald-500' : 'text-sky-500 hover:text-sky-700'}`}
             >
-              {accessSent ? '✓ Email enviado' : 'Enviar acceso'}
+              {accessSent ? '✓ Link copiado' : 'Enviar acceso'}
             </button>
           </div>
         </div>
@@ -277,7 +278,7 @@ function MemberRow({
 
   async function handleSendAccess() {
     try {
-      await sendMemberAccess(member.memberEmail)
+      await mostrarLinkAcceso(await sendMemberAccess(member.memberEmail), member.memberName)
       setAccessSent(true)
       setTimeout(() => setAccessSent(false), 5000)
     } catch (err) { alert(`Error: ${(err as Error)?.message}`) }
@@ -317,7 +318,7 @@ function MemberRow({
               disabled={accessSent}
               className={`text-[10px] ${accessSent ? 'text-emerald-500' : 'text-sky-500 hover:text-sky-700'}`}
             >
-              {accessSent ? '✓ Email enviado' : 'Enviar acceso'}
+              {accessSent ? '✓ Link copiado' : 'Enviar acceso'}
             </button>
             <button onClick={handleExpand} className="text-[10px] text-stone-400 hover:text-stone-600">
               {expanded ? 'Ocultar log ▾' : 'Ver log ▸'}
