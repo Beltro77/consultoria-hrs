@@ -10,7 +10,7 @@ Ramas:
 |---|---|---|
 | Datos | Postgres de Supabase, consultas desde el navegador con RLS | Postgres compartido del VPS (`catalizar-pg`), base `consultoria_hrs`. Solo el servidor tiene `DATABASE_URL`. |
 | Autorización | políticas RLS | código del servidor: cada acción controla la sesión y el rol (`lib/server/sesion.ts`, `lib/server/permisos.ts`). |
-| Login | Supabase Auth | propio: contraseñas con scrypt, sesión en cookie HttpOnly + tabla `sesiones` (12 h; se corta a los 30 min sin uso; la app además cierra a los 5 min de inactividad). Límite: 10 intentos fallidos por email (30 por IP) cada 15 min. |
+| Login | Supabase Auth | propio: contraseñas con scrypt, sesión en cookie HttpOnly + tabla `sesiones` (30 días desde el login, sin corte por inactividad). Límite: 10 intentos fallidos por email (30 por IP) cada 15 min. |
 | Invitaciones y contraseñas olvidadas | mails de Supabase | **links para copiar** (sin proveedor de email): `/acceso#<token>`, de un solo uso. Invitación: 7 días; cambio de contraseña: 24 h. En la app: Proyectos → responsable → "Enviar acceso", y Proyectos → Contacto → "Link de acceso" (cliente). El link se copia solo y se muestra para mandarlo. |
 | Esquema | editor SQL de Supabase + `supabase/*.sql` | `db/migraciones/*.sql`, se aplican solos al arrancar (`instrumentation-node.ts`). `supabase/` queda como historia. |
 | Historial de estados de clientes | disparador en Supabase | `lib/server/clientes.ts` |

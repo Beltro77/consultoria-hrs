@@ -6,11 +6,9 @@ import { SinPermiso, SinSesion } from './accion'
 
 // Sesiones del lado del servidor: la cookie (HttpOnly) lleva un token al azar y la tabla
 // `sesiones` su sha256. Cerrar sesión la borra de verdad.
-// - Vence a las 12 h aunque se use.
-// - Se corta tras 30 min sin pedidos (la app además cierra sola a los 5 min de inactividad).
+// - Vence a los 30 días desde el login, se use o no. No hay corte por inactividad.
 const COOKIE = process.env.NODE_ENV === 'production' ? '__Host-chrs-sesion' : 'chrs-sesion'
-const DURACION_H = 12
-const INACTIVIDAD_MIN = 30
+const DURACION_DIAS = 30
 
 export type Rol = 'consultant' | 'member' | 'client'
 
@@ -24,17 +22,17 @@ export interface Sesion {
 export async function crearSesion(usuarioId: string): Promise<void> {
   const token = tokenNuevo()
   await q(
-    `INSERT INTO sesiones (token_hash, usuario_id, vence_en) VALUES ($1, $2, now() + make_interval(hours => $3))`,
-    [sha256(token), usuarioId, DURACION_H],
+    `INSERT INTO sesiones (token_hash, usuario_id, vence_en) VALUES ($1, $2, now() + make_interval(days => $3))`,
+    [sha256(token), usuarioId, DURACION_DIAS],
   )
   // Limpieza de paso: sesiones vencidas de cualquier usuario.
-  await q(`DELETE FROM sesiones WHERE vence_en < now() OR ultimo_uso < now() - make_interval(mins => $1)`, [INACTIVIDAD_MIN])
+  await q(`DELETE FROM sesiones WHERE vence_en < now()`)
   ;(await cookies()).set(COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
-    maxAge: DURACION_H * 3600,
+    maxAge: DURACION_DIAS * 24 * 3600,
   })
 }
 
@@ -45,7 +43,7 @@ export async function cerrarSesionActual(): Promise<void> {
   jar.delete(COOKIE)
 }
 
-// Sesión del pedido, o null. Renueva "ultimo_uso" como mucho una vez por minuto.
+// Sesión del pedido, o null. Anota "ultimo_uso" (solo informativo) como mucho una vez por minuto.
 export async function leerSesion(): Promise<Sesion | null> {
   const token = (await cookies()).get(COOKIE)?.value
   if (!token) return null
@@ -56,9 +54,8 @@ export async function leerSesion(): Promise<Sesion | null> {
        FROM sesiones s
        JOIN usuarios u ON u.id = s.usuario_id AND u.activo
        LEFT JOIN profiles p ON p.user_id = u.id
-      WHERE s.token_hash = $1 AND s.vence_en > now()
-        AND s.ultimo_uso > now() - make_interval(mins => $2)`,
-    [h, INACTIVIDAD_MIN],
+      WHERE s.token_hash = $1 AND s.vence_en > now()`,
+    [h],
   )
   if (!r || !r.perfil_id || !r.rol) return null
   if (r.renovar) await q('UPDATE sesiones SET ultimo_uso = now() WHERE token_hash = $1', [h])

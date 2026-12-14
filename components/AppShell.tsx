@@ -56,7 +56,11 @@ function LoginScreen({ onSignedIn }: { onSignedIn: (session: Session | null) => 
     try {
       onSignedIn(await entrar(email.trim(), password))
     } catch (e) {
-      setError((e as Error).message)
+      // "Failed to fetch" = el navegador no llegó al servidor (sin red o código viejo en caché).
+      const msg = (e as Error).message
+      setError(e instanceof TypeError || /failed to fetch|load failed|networkerror/i.test(msg)
+        ? 'No se pudo conectar con el servidor. Revisá tu conexión y recargá la página.'
+        : msg)
     } finally {
       setLoading(false)
     }
@@ -241,59 +245,12 @@ function ConsultantApp() {
   )
 }
 
-// ─── Inactivity timeout ───────────────────────────────────────
-
-const INACTIVITY_MS = 5 * 60 * 1000 // 5 minutos
-
-function useInactivityLogout() {
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>
-    let lastActivity = Date.now()
-
-    function reset() {
-      lastActivity = Date.now()
-      clearTimeout(timer)
-      timer = setTimeout(signOut, INACTIVITY_MS)
-    }
-
-    // Al volver al tab/app, verificar si realmente pasaron 5 min de inactividad real.
-    // Evita logout falso cuando el dispositivo suspende el timer.
-    function onVisibilityChange() {
-      if (document.visibilityState === 'visible') {
-        if (Date.now() - lastActivity >= INACTIVITY_MS) {
-          signOut()
-        } else {
-          reset()
-        }
-      }
-    }
-
-    const events = [
-      'mousemove', 'mousedown', 'mouseup',
-      'keydown', 'keypress', 'input',
-      'touchstart', 'touchmove', 'touchend',
-      'pointerdown', 'pointermove',
-      'scroll', 'wheel', 'click',
-    ] as const
-    events.forEach(e => window.addEventListener(e, reset, { passive: true }))
-    document.addEventListener('visibilitychange', onVisibilityChange)
-    reset()
-
-    return () => {
-      clearTimeout(timer)
-      events.forEach(e => window.removeEventListener(e, reset))
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
-  }, [])
-}
-
 // ─── Role router ─────────────────────────────────────────────
 
 // El rol lo decide el servidor (profiles.role); cada acción vuelve a controlarlo.
 function RoleRouter({ session }: { session: Session }) {
   const role: UserRole = session.role
 
-  useInactivityLogout()
 
   if (role === 'client') {
     return <ClientPortal onSignOut={signOut} />
