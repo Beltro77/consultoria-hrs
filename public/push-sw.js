@@ -1,5 +1,5 @@
-// Service worker mínimo solo para Web Push (no es un PWA instalable:
-// no hay manifest.json vinculado, así que no dispara el prompt de instalación).
+// Service worker de la app instalable (PWA): avisos Web Push. No guarda nada en caché:
+// la app siempre baja la versión vigente. Se registra al abrir la app (AppShellWrapper).
 
 // Fuerza que este SW pase a controlar la página de inmediato. Sin esto, un
 // dispositivo que ya tenía el service worker viejo de la PWA (de antes de
